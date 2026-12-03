@@ -42,6 +42,8 @@ public sealed class Element : INotifyPropertyChanged
     public string Chemin { get; set; }
     public string Nom { get; }
     public Famille Famille { get; }
+    /// <summary>Le menu où il est rangé. Null pour un fichier que l'appli ne sait pas convertir.</summary>
+    public Rubrique? Rubrique => Formats.RubriqueDe(Famille);
     public string Type => Formats.Libelle(Famille);
 
     /// <summary>Vrai une fois traité (converti ou déjà au bon format), pour ne pas le refaire au lancement suivant.</summary>

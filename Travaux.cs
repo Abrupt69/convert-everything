@@ -52,10 +52,12 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
         _ => "ffmpeg est introuvable.",
     };
 
-    public async Task<Resultat> Convertir(string source, Famille f, Format c, Action<double> avancer, CancellationToken jeton)
+    public async Task<Resultat> Convertir(string source, Famille f, Format c, Action<double> avancer, CancellationToken jeton,
+                                          Reglages? r = null)
     {
+        r ??= Reglages.ParDefaut;
         journal($"=== {Path.GetFileName(source)}  →  {c.Code}");
-        if (Formats.DejaAuFormat(source, c))
+        if (Formats.DejaAuFormat(source, c) && !r.Transforme(f))
         {
             journal($"Déjà en {c.Code}, rien à faire.");
             return new Resultat(Issue.DejaAuFormat);
@@ -65,17 +67,18 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
             journal(Pourquoi(f));
             return new Resultat(Issue.Echec);
         }
-        if (Formats.DonneUnDossier(f, c)) return await VersDossier(source, f, c, jeton);
+        if (r.DossierSortie is not null) Directory.CreateDirectory(r.DossierSortie);
+        if (Formats.DonneUnDossier(f, c)) return await VersDossier(source, f, c, jeton, r.DossierSortie);
 
-        var cible = Formats.Cible(source, c);
+        var cible = Formats.Cible(source, c, r.DossierSortie);
         var provisoire = Path.Combine(Path.GetDirectoryName(cible)!, Path.GetFileNameWithoutExtension(cible) + ".partiel" + c.Extension);
         try
         {
             var reussi = f switch
             {
-                Famille.Image => await Image(source, provisoire, c, jeton),
-                Famille.Video => await Video(source, provisoire, c, avancer, jeton),
-                Famille.Son => await LancerFfmpeg(Formats.Son(source, provisoire, c), avancer, jeton),
+                Famille.Image => await Image(source, provisoire, c, jeton, r),
+                Famille.Video => await Video(source, provisoire, c, avancer, jeton, r),
+                Famille.Son => await LancerFfmpeg(Formats.Son(source, provisoire, c, r), avancer, jeton, r),
                 Famille.SousTitres => await Lancer(Ffmpeg!, Formats.SousTitres(source, provisoire), null, jeton) == 0,
                 Famille.Pdf => c.Code == "WORD"
                     ? await PdfEnWord(source, provisoire, jeton)
@@ -110,8 +113,10 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
     /// Toutes les images dans un seul PDF, une par page, dans l'ordre donné. Chaque image est d'abord passée en JPEG
     /// (la transparence sur du blanc), puis posée sur une page à ses proportions.
     /// </summary>
-    public async Task<Resultat> ImagesEnPdf(IReadOnlyList<string> sources, string cible, Action<double> avancer, CancellationToken jeton)
+    public async Task<Resultat> ImagesEnPdf(IReadOnlyList<string> sources, string cible, Action<double> avancer, CancellationToken jeton,
+                                             Reglages? r = null)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(cible)!);
         journal($"=== {sources.Count} image(s)  →  {Path.GetFileName(cible)}");
         if (Ffmpeg is null)
         {
@@ -127,7 +132,7 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
             for (var i = 0; i < sources.Count; i++)
             {
                 var page = Path.Combine(atelier.FullName, $"{i:0000}.jpg");
-                if (await Image(sources[i], page, jpeg, jeton) && File.Exists(page)) pages.Add(await File.ReadAllBytesAsync(page, jeton));
+                if (await Image(sources[i], page, jpeg, jeton, r) && File.Exists(page)) pages.Add(await File.ReadAllBytesAsync(page, jeton));
                 else journal($"Image illisible, laissée de côté : {Path.GetFileName(sources[i])}");
                 avancer((i + 1) / (double)sources.Count);
             }
@@ -153,6 +158,101 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
         }
     }
 
+    // ------------------------------------------------------ outils PDF (2.0)
+
+    /// <summary>Plusieurs PDF en un seul, dans l'ordre donné : « premier (fusion).pdf ».</summary>
+    public Task<Resultat> FusionnerPdf(IReadOnlyList<string> sources, string? dossierSortie, CancellationToken jeton)
+    {
+        journal($"=== {sources.Count} PDF  →  un seul");
+        var cible = Formats.CiblePdf(sources[0], "fusion", dossierSortie);
+        return PdfVersPdf(cible, p => Formats.Fusion(sources, p), jeton);
+    }
+
+    /// <summary>Seulement ces pages : « rapport (pages 1-3,5).pdf ».</summary>
+    public Task<Resultat> ExtrairePages(string source, string liste, string? dossierSortie, CancellationToken jeton)
+    {
+        journal($"=== {Path.GetFileName(source)}  →  pages {liste}");
+        var cible = Formats.CiblePdf(source, "pages " + liste, dossierSortie);
+        return PdfVersPdf(cible, p => Formats.Pages(source, p, liste), jeton);
+    }
+
+    /// <summary>Protégé par un mot de passe : « rapport (protégé).pdf ».</summary>
+    public Task<Resultat> ProtegerPdf(string source, string motDePasse, string? dossierSortie, CancellationToken jeton)
+    {
+        journal($"=== {Path.GetFileName(source)}  →  protégé par un mot de passe");
+        var cible = Formats.CiblePdf(source, "protégé", dossierSortie);
+        return PdfVersPdf(cible, p => Formats.Proteger(source, p, motDePasse), jeton);
+    }
+
+    /// <summary>Un PDF par page, dans un dossier « rapport (pages) ».</summary>
+    public async Task<Resultat> SeparerPdf(string source, string? dossierSortie, CancellationToken jeton)
+    {
+        journal($"=== {Path.GetFileName(source)}  →  un PDF par page");
+        if (Ghostscript is null)
+        {
+            journal(Pourquoi(Famille.Pdf));
+            return new Resultat(Issue.Echec);
+        }
+        if (dossierSortie is not null) Directory.CreateDirectory(dossierSortie);
+        var dossier = Formats.DossierCible(source, Famille.Pdf, dossierSortie);
+        var provisoire = dossier + ".partiel";
+        try
+        {
+            Directory.CreateDirectory(provisoire);
+            if (await Lancer(Ghostscript, Formats.Separer(source, provisoire), null, jeton) != 0 || !Directory.EnumerateFiles(provisoire).Any())
+            {
+                SupprimerDossier(provisoire);
+                return new Resultat(Issue.Echec);
+            }
+            Directory.Move(provisoire, dossier);
+            return new Resultat(Issue.Converti, dossier);
+        }
+        catch (OperationCanceledException)
+        {
+            SupprimerDossier(provisoire);
+            throw;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            journal($"Erreur : {e.Message}");
+            SupprimerDossier(provisoire);
+            return new Resultat(Issue.Echec);
+        }
+    }
+
+    /// <summary>Un nouveau PDF écrit par Ghostscript, sous un nom provisoire puis renommé.</summary>
+    private async Task<Resultat> PdfVersPdf(string cible, Func<string, List<string>> arguments, CancellationToken jeton)
+    {
+        if (Ghostscript is null)
+        {
+            journal(Pourquoi(Famille.Pdf));
+            return new Resultat(Issue.Echec);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(cible)!);
+        var provisoire = Path.Combine(Path.GetDirectoryName(cible)!, Path.GetFileNameWithoutExtension(cible) + ".partiel.pdf");
+        try
+        {
+            if (await Lancer(Ghostscript, arguments(provisoire), null, jeton) != 0 || !File.Exists(provisoire) || new FileInfo(provisoire).Length == 0)
+            {
+                Supprimer(provisoire);
+                return new Resultat(Issue.Echec);
+            }
+            File.Move(provisoire, cible);
+            return new Resultat(Issue.Converti, cible);
+        }
+        catch (OperationCanceledException)
+        {
+            Supprimer(provisoire);
+            throw;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            journal($"Erreur : {e.Message}");
+            Supprimer(provisoire);
+            return new Resultat(Issue.Echec);
+        }
+    }
+
     /// <summary>L'original part à la corbeille de Windows (on peut l'y reprendre).</summary>
     public static void Corbeille(string chemin) =>
         Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(chemin,
@@ -164,11 +264,11 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
     /// ffmpeg d'abord. S'il ne sait pas lire l'image (RAW d'appareil photo, certains HEIC ou TIFF), Windows la décode
     /// en PNG et ffmpeg repart de là. Les RAW vont directement chez Windows : ffmpeg n'en lirait que la vignette.
     /// </summary>
-    private async Task<bool> Image(string source, string sortie, Format c, CancellationToken jeton)
+    private async Task<bool> Image(string source, string sortie, Format c, CancellationToken jeton, Reglages? r = null)
     {
         if (!Formats.EstRaw(source))
         {
-            if (await Lancer(Ffmpeg!, Formats.Image(source, sortie, c), null, jeton) == 0 && File.Exists(sortie)) return true;
+            if (await Lancer(Ffmpeg!, Formats.Image(source, sortie, c, r), null, jeton) == 0 && File.Exists(sortie)) return true;
             Supprimer(sortie);
             journal("ffmpeg ne lit pas cette image, Windows la décode d'abord.");
         }
@@ -176,7 +276,7 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
         try
         {
             if (!await DecoderParWindows(source, png, jeton)) return false;
-            return await Lancer(Ffmpeg!, Formats.Image(png, sortie, c), null, jeton) == 0;
+            return await Lancer(Ffmpeg!, Formats.Image(png, sortie, c, r), null, jeton) == 0;
         }
         finally
         {
@@ -221,15 +321,15 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
     }
 
     /// <summary>MKV et MOV : d'abord une simple recopie (instantanée, sans perte). Si les codecs ne s'y prêtent pas, on réencode.</summary>
-    private async Task<bool> Video(string source, string sortie, Format c, Action<double> avancer, CancellationToken jeton)
+    private async Task<bool> Video(string source, string sortie, Format c, Action<double> avancer, CancellationToken jeton, Reglages r)
     {
-        if (c.Code is "MKV" or "MOV")
+        if (Formats.PeutRecopier(c, r))
         {
-            if (await LancerFfmpeg(Formats.VideoRecopiee(source, sortie), avancer, jeton)) return true;
+            if (await LancerFfmpeg(Formats.VideoRecopiee(source, sortie, r), avancer, jeton, r)) return true;
             Supprimer(sortie);
             journal("Recopie impossible avec ces codecs, la vidéo est réencodée.");
         }
-        return await LancerFfmpeg(Formats.Video(source, sortie, c), avancer, jeton);
+        return await LancerFfmpeg(Formats.Video(source, sortie, c, r), avancer, jeton, r);
     }
 
     /// <summary>
@@ -291,9 +391,9 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
     /// Les conversions qui donnent plusieurs fichiers (pages d'un PDF, diapositives, contenu d'une archive) :
     /// tout est fait dans « nom.partiel », à côté, puis renommé d'un coup.
     /// </summary>
-    private async Task<Resultat> VersDossier(string source, Famille f, Format c, CancellationToken jeton)
+    private async Task<Resultat> VersDossier(string source, Famille f, Format c, CancellationToken jeton, string? dossierSortie = null)
     {
-        var dossier = Formats.DossierCible(source, f);
+        var dossier = Formats.DossierCible(source, f, dossierSortie);
         var provisoire = dossier + ".partiel";
         try
         {
@@ -342,9 +442,16 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
 
     // --------------------------------------------------------- les processus
 
-    private async Task<bool> LancerFfmpeg(List<string> args, Action<double> avancer, CancellationToken jeton)
+    private async Task<bool> LancerFfmpeg(List<string> args, Action<double> avancer, CancellationToken jeton, Reglages? r = null)
     {
         var duree = TimeSpan.Zero;
+        // Un extrait : la barre avance sur sa durée à lui, pas sur celle du fichier entier.
+        TimeSpan Utile(TimeSpan totale)
+        {
+            var fin = r?.Fin is { } f && f < totale ? f : totale;
+            var utile = fin - (r?.Debut ?? TimeSpan.Zero);
+            return utile > TimeSpan.Zero ? utile : totale;
+        }
         void Lire(string ligne, bool erreur)
         {
             if (erreur)
@@ -352,7 +459,7 @@ public sealed class Travaux(string? ffmpeg, string? ghostscript, string? septZip
                 if (duree == TimeSpan.Zero)
                 {
                     var t = MotifDeDuree.Match(ligne);
-                    if (t.Success && TimeSpan.TryParse(t.Groups[1].Value, CultureInfo.InvariantCulture, out var lue)) duree = lue;
+                    if (t.Success && TimeSpan.TryParse(t.Groups[1].Value, CultureInfo.InvariantCulture, out var lue)) duree = Utile(lue);
                 }
                 journal(ligne);
                 return;

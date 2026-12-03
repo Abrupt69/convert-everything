@@ -1,9 +1,9 @@
-<!-- Fenêtre unique de Convert Everything.
-     Elle reprend le dessin « Panneau avant » de Download Everything et de Compress Everything : une colonne
-     d'étiquettes en capitales à gauche, les commandes à droite, des filets d'un pixel à la place des cadres,
-     graphite neutre, angles à 2 px, et une seule couleur signal (l'ambre) pour l'action et la progression.
-     Les styles sont repris tels quels. Les lignes de formats (« IMAGES EN », « VIDÉOS EN »…) sont construites par le code,
-     une par famille présente dans la liste. -->
+<!-- Fenêtre unique de Convert Everything (2.0).
+     Elle reprend le dessin « Panneau avant » de Download, Compress et Clean Everything : une colonne d'étiquettes en
+     capitales à gauche, les commandes à droite, des filets d'un pixel à la place des cadres, graphite neutre, angles à
+     2 px, et une seule couleur signal (l'ambre) pour l'action et la progression. Les styles sont repris tels quels.
+     En haut, un menu par type de fichier (Photos, Vidéos, Sons, Documents, PDF, Archives). Chaque fichier déposé va
+     dans sa rubrique, et chaque rubrique a ses propres réglages, construits par le code (ConstruireLesReglages). -->
 <Window x:Class="ConvertEverything.FenetrePrincipale"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -209,7 +209,68 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Onglet du menu des rubriques : un grand sélecteur, plein et clair quand il est choisi. -->
+        <Style x:Key="Onglet" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource TexteDoux}"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ContourFocus}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Cadre" Background="Transparent" BorderBrush="{StaticResource Contour}" BorderThickness="1"
+                                CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Cadre" Property="Background" Value="{StaticResource Survol}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Texte}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Cadre" Property="Background" Value="{StaticResource Texte}"/>
+                                <Setter TargetName="Cadre" Property="BorderBrush" Value="{StaticResource Texte}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Fond}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Champ de saisie (temps d'un extrait, pages, mot de passe). -->
+        <Style x:Key="ChampSaisie" TargetType="TextBox">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Foreground" Value="{StaticResource Texte}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource Texte}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource Texte}"/>
+            <Setter Property="SelectionOpacity" Value="0.25"/>
+            <Setter Property="FontFamily" Value="Bahnschrift"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Cadre" Background="{StaticResource Champ}" BorderBrush="{StaticResource Contour}" BorderThickness="1"
+                                CornerRadius="{StaticResource Rayon}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="8,0" VerticalAlignment="Center" Focusable="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Cadre" Property="BorderBrush" Value="{StaticResource Signal}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{StaticResource TexteInactif}"/>
+                                <Setter TargetName="Cadre" Property="BorderBrush" Value="{StaticResource Filet}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
+
     <StackPanel Margin="24,8,24,12">
 
         <!-- Plaque de l'appareil : le logo (deux flèches qui se croisent) et le nom. -->
@@ -220,8 +281,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Image Source="icone.ico" Width="24" Height="24" Margin="0,0,12,0" VerticalAlignment="Center"
-                       RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                <Image x:Name="LogoPlaque" Width="24" Height="24" Margin="0,0,12,0" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Grid.Column="1" Text="CONVERT EVERYTHING" FontFamily="Bahnschrift" FontStretch="SemiCondensed"
                            FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TexteVersion" Grid.Column="2" FontFamily="Bahnschrift" FontSize="12" VerticalAlignment="Center"
@@ -234,8 +295,11 @@
             <TextBlock x:Name="TexteBandeau" TextWrapping="Wrap" Foreground="{StaticResource Alerte}"/>
         </Border>
 
-        <!-- FICHIERS. Une zone de dépôt tant que la liste est vide, la liste ensuite. -->
-        <Border Style="{StaticResource Ligne}" Padding="0,12,0,6">
+        <!-- Le menu des rubriques, rempli par le code : un onglet par type de fichier, avec le nombre de fichiers déposés. -->
+        <UniformGrid x:Name="Menu" Rows="1" Margin="0,14,0,14"/>
+
+        <!-- FICHIERS de la rubrique choisie. Une zone de dépôt tant qu'elle est vide, la liste ensuite. -->
+        <Border Style="{StaticResource Ligne}" BorderThickness="0,1,0,1" Padding="0,12,0,6">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="112"/>
@@ -247,14 +311,14 @@
                     <Border x:Name="ZoneVide" Height="112" Background="{StaticResource Champ}" BorderBrush="{StaticResource Contour}"
                             BorderThickness="1" CornerRadius="{StaticResource Rayon}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="Glissez ici n'importe quoi : fichiers ou dossiers" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Images, photos, vidéos, sons, PDF, Word, Excel, PowerPoint, archives, sous-titres…"
-                                       Foreground="{StaticResource TexteDoux}" FontSize="12.5" Margin="0,6,0,0" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Puis choisissez le format d'arrivée, famille par famille."
-                                       Foreground="{StaticResource TexteDoux}" FontSize="12.5" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TexteDepot" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TexteDepotFormats" Foreground="{StaticResource TexteDoux}" FontSize="12.5" Margin="0,6,0,0"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="On peut aussi tout glisser d'un coup : chaque fichier va dans sa rubrique."
+                                       Foreground="{StaticResource TexteEtiquette}" FontSize="12" Margin="0,8,0,0" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Border>
-                    <ScrollViewer x:Name="ZoneListe" Visibility="Collapsed" MaxHeight="230" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ScrollViewer x:Name="ZoneListe" Visibility="Collapsed" MaxHeight="210" VerticalScrollBarVisibility="Auto" Focusable="False">
                         <ItemsControl x:Name="Liste" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -262,17 +326,17 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="96"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="96"/>
-                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="180"/>
+                                            <ColumnDefinition Width="120"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Type}" Style="{StaticResource Etiquette}"/>
                                         <TextBlock Grid.Column="1" Text="{Binding Nom}" ToolTip="{Binding Chemin}" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding Vers}" FontFamily="Bahnschrift" FontSize="14"
-                                                   VerticalAlignment="Center" Foreground="{StaticResource TexteDoux}"/>
+                                                   VerticalAlignment="Center" Foreground="{StaticResource TexteDoux}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Grid.Column="3" Text="{Binding Etat}" Foreground="{Binding Couleur}" FontFamily="Bahnschrift"
                                                    FontSize="14" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
-                                                   HorizontalAlignment="Right" Margin="0,0,12,0"/>
+                                                   HorizontalAlignment="Right" Margin="0,0,12,0" TextTrimming="CharacterEllipsis"/>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -281,14 +345,14 @@
                     <StackPanel Orientation="Horizontal" Margin="-12,6,0,0">
                         <Button x:Name="BoutonAjouter" Style="{StaticResource BoutonTexte}" Content="_Ajouter des fichiers…" Click="ChoisirDesFichiers"/>
                         <Button x:Name="BoutonVider" Style="{StaticResource BoutonTexte}" Foreground="{StaticResource TexteDoux}"
-                                Content="_Vider la liste" Click="ViderLaListe"/>
+                                Content="_Vider cette rubrique" Click="ViderLaRubrique"/>
                     </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Les formats d'arrivée : une ligne par famille présente dans la liste, remplie par le code. -->
-        <StackPanel x:Name="LignesDeFormats"/>
+        <!-- Les réglages de la rubrique choisie, construits par le code. -->
+        <StackPanel x:Name="PanneauReglages"/>
 
         <!-- ORIGINAUX. Remplacer envoie l'original à la corbeille une fois la conversion réussie. -->
         <Border Style="{StaticResource Ligne}">
@@ -301,13 +365,13 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Style="{StaticResource Etiquette}" Text="ORIGINAUX"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <RadioButton x:Name="ChoixGarder" Checked="ChangerOriginaux" Style="{StaticResource Touche}" GroupName="Originaux" Content="Garder" Width="156"
+                    <RadioButton x:Name="ChoixGarder" Checked="ChangerOriginaux" Style="{StaticResource Touche}" GroupName="Originaux" Content="Garder" Width="140"
                                  IsChecked="True" ToolTip="Le fichier converti arrive à côté de l'original, sous le même nom">
                         <RadioButton.Tag>
                             <CornerRadius>2,0,0,2</CornerRadius>
                         </RadioButton.Tag>
                     </RadioButton>
-                    <RadioButton x:Name="ChoixRemplacer" Checked="ChangerOriginaux" Style="{StaticResource Touche}" GroupName="Originaux" Content="Remplacer" Width="156"
+                    <RadioButton x:Name="ChoixRemplacer" Checked="ChangerOriginaux" Style="{StaticResource Touche}" GroupName="Originaux" Content="Remplacer" Width="140"
                                  Margin="-1,0,0,0" ToolTip="Une fois la conversion réussie, l'original part à la corbeille. Rien n'est perdu : la corbeille le garde.">
                         <RadioButton.Tag>
                             <CornerRadius>0,2,2,0</CornerRadius>
@@ -319,7 +383,38 @@
             </Grid>
         </Border>
 
-        <!-- AVANCEMENT, et le bouton principal. -->
+        <!-- DESTINATION. À côté de chaque original, ou tout dans un dossier choisi. -->
+        <Border Style="{StaticResource Ligne}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="112"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Etiquette}" Text="DESTINATION"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ChoixACote" Style="{StaticResource Touche}" GroupName="Destination"
+                                 Content="À côté" Width="140" IsChecked="True" Checked="MettreACote"
+                                 ToolTip="Chaque fichier converti arrive à côté de son original">
+                        <RadioButton.Tag>
+                            <CornerRadius>2,0,0,2</CornerRadius>
+                        </RadioButton.Tag>
+                    </RadioButton>
+                    <RadioButton x:Name="ChoixDossier" Click="ChoisirLeDossier" Style="{StaticResource Touche}"
+                                 GroupName="Destination" Content="Un dossier…" Width="140" Margin="-1,0,0,0"
+                                 ToolTip="Tous les fichiers convertis vont dans le dossier choisi">
+                        <RadioButton.Tag>
+                            <CornerRadius>0,2,2,0</CornerRadius>
+                        </RadioButton.Tag>
+                    </RadioButton>
+                </StackPanel>
+                <TextBlock x:Name="TexteDestination" Grid.Column="3" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TexteDoux}"
+                           FontSize="13" TextTrimming="CharacterEllipsis" Text="Dans le dossier de chaque original"/>
+            </Grid>
+        </Border>
+
+        <!-- AVANCEMENT, et le bouton principal : il convertit tout ce qui attend, dans toutes les rubriques. -->
         <Border Style="{StaticResource Ligne}" MinHeight="76">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -379,8 +474,7 @@
             </Grid.ColumnDefinitions>
             <Button x:Name="BoutonJournal" Style="{StaticResource BoutonTexte}" Foreground="{StaticResource TexteDoux}"
                     Content="_Journal" Click="BasculerLeJournal"/>
-            <TextBlock Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource TexteEtiquette}" FontSize="12"
-                       Text="Images · vidéos · sons · PDF · Word, Excel, PowerPoint · archives · sous-titres"/>
+            <TextBlock x:Name="TexteTotal" Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource TexteEtiquette}" FontSize="12"/>
         </Grid>
 
     </StackPanel>

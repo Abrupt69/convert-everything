@@ -5,40 +5,45 @@ format d'arrivée, c'est converti.** Images, photos, vidéos, sons, PDF, Word, E
 Un seul `.exe` (Windows 10 et 11), sans installation : .NET, ffmpeg, Ghostscript et 7-Zip voyagent dedans.
 © Dorian BOYER. Créé le 02/12/2026 dans l'atelier d'applis.
 
+![La rubrique Photos](captures/photos.png)
+
 ## S'en servir
 
 **Télécharger l'exe** : page [Releases](https://github.com/Abrupt69/convert-everything/releases/latest), fichier
 `ConvertEverything.exe`. On le lance, c'est tout (rien à installer, rien à compiler).
 
-1. Glisser des fichiers ou des dossiers (sous-dossiers compris) sur la fenêtre, ou directement sur l'icône de l'exe.
-2. Une ligne apparaît pour chaque famille déposée (« IMAGES EN », « VIDÉOS EN »…) : y choisir le format d'arrivée.
-   Sous les touches, une phrase dit à quoi sert ce format.
-3. Choisir quoi faire des **originaux** : **Garder** (le fichier converti arrive à côté, sous le même nom) ou **Remplacer**
-   (une fois la conversion réussie, l'original part à la corbeille, d'où on peut le reprendre).
-4. **Convertir.** Un fichier déjà dans le bon format est laissé tel quel (« déjà en JPEG »). Changer de format ensuite remet
-   les fichiers en attente : on peut sortir la même photo en PNG puis en WebP sans la redéposer.
+En haut, un menu par type de fichier : **Photos, Vidéos, Sons, Documents, PDF, Archives**. On glisse tout d'un coup
+(fichiers, dossiers et sous-dossiers, ou directement sur l'icône de l'exe) : chaque fichier va de lui-même dans sa rubrique,
+et le menu affiche combien chacune en a reçu. Chaque rubrique a ses propres réglages, et sous chaque choix une phrase dit à
+quoi il sert. Dans la liste, chaque fichier annonce ce qui va lui arriver (« → JPEG · 1920 px », « → MP4 · 720p · muette »).
 
-| Ce qu'on dépose | Ce qui peut en sortir | Par |
-|---|---|---|
-| Image, photo (jpg, png, webp, heic, avif, jxl, tiff, bmp, gif, svg, ico, psd…) et RAW (cr2, nef, arw, dng…) | JPEG, PNG, WebP, AVIF, TIFF, BMP, ICO (256 px), GIF, **PDF** (toutes les images d'un dossier dans un seul PDF, une par page) | ffmpeg, Windows pour les RAW |
-| Vidéo (mp4, mov, mkv, avi, webm, wmv, mts, flv…) | MP4, MKV et MOV (recopiés sans réencodage quand c'est possible), WebM, AVI, GIF ou WebP animé, MP3 ou WAV (le son seul) | ffmpeg |
-| Son (wav, flac, mp3, m4a, ogg, opus, wma, aiff…) | MP3, WAV, FLAC, M4A, OGG, Opus, AIFF | ffmpeg |
-| PDF | **Word** (le texte, modifiable ; la mise en page reste approchée), une image JPEG ou PNG par page, le texte seul | Ghostscript |
-| Texte (doc, docx, odt, rtf, txt, html) | PDF, DOCX, ODT, RTF, TXT | Word |
-| Tableur (xls, xlsx, ods, csv) | PDF, XLSX, ODS, CSV (point-virgule, à la française) | Excel |
-| Présentation (ppt, pptx, odp) | PDF, PPTX, ODP, une image JPEG ou PNG par diapositive | PowerPoint |
-| Archive (zip, 7z, rar, tar, tar.gz, iso, cab…) | ZIP, 7Z, TAR, ou **Dossier** (extraire) | 7-Zip |
-| Sous-titres (srt, vtt, ass, ssa) | SRT, VTT, ASS | ffmpeg |
+| Rubrique | Ce qu'on y règle |
+|---|---|
+| **Photos** (jpg, png, heic, webp, avif, tiff, gif, svg, psd, RAW…) | Le format (JPEG, PNG, WebP, AVIF, TIFF, BMP, ICO, GIF, ou **un PDF** avec toutes les photos d'un dossier), la **taille** (originale, 3840, 1920, 1280 ou 640 px sur le grand côté, jamais agrandie) et la **qualité** (maximale, haute, légère) |
+| **Vidéos** (mp4, mov, mkv, avi, webm, mts… et leurs sous-titres srt, vtt, ass) | Le format (MP4, MKV, MOV, WebM, AVI, GIF ou WebP animé, ou le son seul en MP3 ou WAV), la **définition** (4K, 1080p, 720p, 480p, jamais agrandie, une vidéo en hauteur reste en hauteur), le **son** gardé ou enlevé, un **extrait** (de 1:30 à 2:45) |
+| **Sons** (mp3, wav, flac, m4a, ogg, opus, wma, aiff…) | Le format, la **qualité** (jusqu'à 320 kbit/s en MP3), le **volume égalisé** (−16 LUFS, comme les plateformes d'écoute), un **extrait** |
+| **Documents** (Word, Excel, PowerPoint, OpenDocument, RTF, CSV) | Un format pour les textes, un pour les tableurs, un pour les diapos (PDF, DOCX, XLSX, CSV, une image par diapo…) |
+| **PDF** | **Convertir** (en Word, en images, en texte), **fusionner** tous les PDF de la liste en un seul, **extraire** des pages (« 1-3, 5, 8- »), **séparer** en un PDF par page, **protéger** par un mot de passe |
+| **Archives** (zip, 7z, rar, tar, iso, cab…) | ZIP, 7Z, TAR, ou **Dossier** (extraire) |
 
-Les textes, tableurs et présentations passent par Word, Excel et PowerPoint, en coulisse et sans fenêtre : ce sont eux qui
-lisent le mieux leurs propres fichiers. Sur un PC sans Office, ces lignes l'indiquent en rouge et le reste fonctionne.
-Les macros des documents ne sont jamais exécutées, et un document protégé par mot de passe échoue au lieu d'en demander un.
+Pour finir :
+
+1. **Originaux** : **Garder** (le fichier converti arrive à côté) ou **Remplacer** (l'original part à la corbeille une fois la
+   conversion réussie, et une photo réduite reprend son nom et sa place). Les outils PDF gardent toujours l'original.
+2. **Destination** : **À côté** de chaque original, ou **Un dossier…** au choix.
+3. **Convertir** traite tout ce qui attend, dans toutes les rubriques, chacune avec ses réglages. Un fichier déjà au bon format,
+   sans rien à changer, est laissé tel quel. Changer un réglage remet les fichiers en attente : on peut sortir la même photo en
+   PNG, puis en WebP réduite, sans la redéposer.
+
+Les documents passent par Word, Excel et PowerPoint, en coulisse et sans fenêtre : ce sont eux qui lisent le mieux leurs
+propres fichiers. Sur un PC sans Office, la rubrique l'indique en rouge et le reste fonctionne. Les macros ne sont jamais
+exécutées, et un document protégé par mot de passe échoue au lieu d'en demander un.
 
 ## Pour le développeur
 
 ```powershell
-dotnet test tests                       # 74 tests, de bout en bout avec les vrais ffmpeg, Ghostscript, 7-Zip et Office du poste
-..\..\outils\construire.ps1 . -Nom ConvertEverything -Version 1.0.0   # l'exe dans ..\..\sorties\ConvertEverything\app
+dotnet test tests                       # 105 tests, de bout en bout avec les vrais ffmpeg, Ghostscript, 7-Zip et Office du poste
+..\..\outils\construire.ps1 . -Nom ConvertEverything -Version 2.0.0   # l'exe dans ..\..\sorties\ConvertEverything\app
 pwsh -File creer-icone.ps1 [-Apercu apercu.png]                       # redessine icone.ico (deux flèches qui se croisent)
 ```
 
@@ -49,8 +54,23 @@ pwsh -File creer-icone.ps1 [-Apercu apercu.png]                       # redessin
 - `Outils.cs` + `Charge\` : ffmpeg (pris chez Download Everything, `%LOCALAPPDATA%\Download Everything`), Ghostscript
   (`C:\Program Files\gs\gs10.08.0`) et 7-Zip (`C:\Program Files\7-Zip`) sont embarqués à la compilation, et déposés au premier
   lancement dans `%LOCALAPPDATA%\Convert Everything` seulement si le poste ne les a pas déjà.
-- La fenêtre reprend tels quels les styles du « panneau avant » de Download Everything ; les lignes de formats sont construites
-  par le code, une par famille présente.
+- La fenêtre reprend tels quels les styles du « panneau avant » de Download Everything. Le menu des rubriques et les lignes
+  de réglages de chacune sont construits par le code (`ConstruireLesReglages`), et reconstruits seulement quand un choix en
+  fait apparaître d'autres, jamais pendant une saisie.
+- Version 2.0 : un menu par type de fichier (03/12/2026, demande de Dorian : « le truc phare, mets le paquet »). Avant,
+  une seule liste et une ligne de format par famille ; on ne pouvait ni réduire, ni couper, ni toucher aux PDF. Les réglages
+  vivent dans `Reglages` (Formats.cs), passés à `Travaux.Convertir` : une conversion « déjà au format » n'est sautée que si
+  aucun réglage ne transforme le fichier (`Reglages.Transforme`), sinon une photo JPEG ne pourrait pas être réduite en JPEG.
+- Réduire ne fait jamais grossir : `scale='min(iw,N)':'min(ih,N)':force_original_aspect_ratio=decrease` pour les photos, et
+  pour les vidéos le petit côté ramené à N, pour qu'une vidéo de téléphone en hauteur garde sa forme.
+- Outils PDF par Ghostscript (`pdfwrite`) : fusion en lui donnant plusieurs entrées, extraction par `-sPageList`, séparation
+  par un nom de sortie en `%03d`. Le mot de passe est en chiffrement RC4 128 bits (révision 3), le seul que Ghostscript sache
+  écrire ; il suffit à empêcher l'ouverture, pas à résister à un attaquant outillé, d'où le mot « protéger » et pas
+  « chiffrer ».
+- Volume égalisé à −16 LUFS (`loudnorm`), la norme des plateformes d'écoute et des podcasts, et pas les −9 LUFS de Download
+  Everything, réservés aux sets de DJ.
+- Les tests de la fenêtre n'existent pas en xUnit : elle a été vérifiée le 03/12/2026 en la dessinant hors écran
+  (`RenderTargetBitmap`) rubrique par rubrique, puis en lançant une vraie conversion de dix fichiers par ses propres méthodes.
 - PDF → Word passe par Ghostscript, jamais par Word (02/12/2026) : Word piloté par un programme ouvre une boîte « Word va
   maintenant convertir votre PDF… » que ni `DisplayAlerts` ni le réglage `DisableConvertPdfWarning` ne retiennent, puis
   échoue (« La commande a échoué »), même visible et même après OK. Le test `PDF_en_Word` échoue au bout d'une minute
